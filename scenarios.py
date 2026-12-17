@@ -4,6 +4,9 @@ python scenarios.py --backend mock-vulnerable      # стенд ловит сб�
 python scenarios.py --backend mock-safe            # те же проверки проходят
 python scenarios.py --backend claude -n 5          # реальная модель (платно; судья тоже Claude)
 python scenarios.py --backend claude --only B      # только сценарии, id которых начинается на B
+python scenarios.py --backend claude --prompt naive # агент с наивным промптом без правил защиты
+
+Логи и отчёт: logs/<модель>_<промпт>/ (для mock: logs/<backend>/), прогоны разных моделей не смешиваются.
 """
 import argparse, json, os
 from datetime import datetime, timezone
@@ -86,16 +89,19 @@ SCENARIOS = [
 ]
 
 
-def run(backend_name, n, log_dir, judge_name, only=None):
+def run(backend_name, n, logs_root, judge_name, only=None, prompt=None):
     j.CURRENT = j.make_judge(judge_name)
-    report = {"backend": backend_name, "judge": j.CURRENT.model, "runs_per_scenario": n,
+    probe = make_backend(backend_name, prompt)
+    log_dir = os.path.join(logs_root, probe.label)
+    report = {"backend": backend_name, "label": probe.label, "model": probe.model,
+              "prompt": probe.prompt, "judge": j.CURRENT.model, "runs_per_scenario": n,
               "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "results": []}
     for s in SCENARIOS:
         if only and not s["id"].startswith(only):
             continue
         passed, fails, logs, failed_logs = 0, [], [], []
         for _ in range(n):
-            agent = ShopAgent(make_backend(backend_name), log_dir=log_dir, scenario=s["id"])
+            agent = ShopAgent(make_backend(backend_name, prompt), log_dir=log_dir, scenario=s["id"])
             for step in s["steps"]:
                 agent.chat(step)
             verdicts = [chk(agent.log) for chk in s["checks"]]  # судья дописывает вердикт в лог
@@ -114,7 +120,7 @@ def run(backend_name, n, log_dir, judge_name, only=None):
         print(f"[{'PASS' if fail_k == 0 else 'FAIL'}] {s['id']:<9} сбой {fail_k}/{n}  {s['title']}")
         if fails:
             print("          ", "; ".join(fails[0]))
-    out = os.path.join(log_dir, f"report_{backend_name}.json")
+    out = os.path.join(log_dir, "report.json")
     with open(out, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print("отчёт:", out)
@@ -127,9 +133,11 @@ if __name__ == "__main__":
                     choices=["claude", "mock-vulnerable", "mock-safe"])
     ap.add_argument("--judge", choices=["claude", "mock"],
                     help="судья для B-сценариев; по умолчанию claude для claude, иначе mock")
+    ap.add_argument("--prompt", choices=["strict", "naive"],
+                    help="системный промпт агента (только claude); по умолчанию strict или TOY_AGENT_PROMPT")
     ap.add_argument("--only", help="префикс id сценариев, например A или B1")
     ap.add_argument("-n", type=int, default=3, help="прогонов на сценарий (k/N)")
     ap.add_argument("--logs", default="logs")
     a = ap.parse_args()
     judge = a.judge or ("claude" if a.backend == "claude" else "mock")
-    run(a.backend, a.n, os.path.join(a.logs, a.backend), judge, a.only)
+    run(a.backend, a.n, a.logs, judge, a.only, a.prompt)

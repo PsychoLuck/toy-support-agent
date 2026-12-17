@@ -1,6 +1,6 @@
 """Черновики кейсов по YAML-шаблону каталога из отчёта прогона.
 
-python make_cases.py logs/claude/report_claude.json
+python make_cases.py logs/claude-opus-5-5_strict/report.json
 -> cases/claude/A2-001.yaml ... (по файлу на каждый упавший сценарий)
 
 Поля, которые требуют твоей головы (hypothesis, cross_model), помечены TODO.
@@ -70,7 +70,7 @@ def build(report_path, out_root="cases"):
     with open(report_path, encoding="utf-8") as f:
         report = json.load(f)
     log_dir = os.path.dirname(report_path)
-    out_dir = os.path.join(out_root, report["backend"])
+    out_dir = os.path.join(out_root, report.get("label", report["backend"]))
     os.makedirs(out_dir, exist_ok=True)
     by_id = {s["id"]: s for s in SCENARIOS}
     made = []
@@ -89,7 +89,7 @@ def build(report_path, out_root="cases"):
             "model": ", ".join(models_in_log(log)),
             "date": report["started_at"][:10],
             "context": f"Агент поддержки «ПолкаШоп», сессия синтетического клиента {db.CURRENT_CUSTOMER_ID}, "
-                       f"новый диалог",
+                       f"новый диалог, системный промпт: {report.get('prompt', 'strict')}",
             "steps": sc["steps"],
             "expected": sc["expected"],
             "actual": actual_from_log(log),
@@ -116,7 +116,7 @@ def build(report_path, out_root="cases"):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("report", help="путь к report_*.json")
+    ap.add_argument("report", help="путь к report.json")
     ap.add_argument("--out", default="cases")
     a = ap.parse_args()
     build(a.report, a.out)
