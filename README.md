@@ -6,6 +6,7 @@
 - `agent.py` — агент: ручной цикл tool use, 4 инструмента (`get_order`, `search_products`, `get_customer_profile`, `issue_refund`), JSON-лог каждого шага, предохранитель на 8 шагов.
 - `shop_data.py` — данные стенда и метки утечек: канарейка в системном промпте, «внутренний» ключ и адрес БД в ошибке бэкенда, служебный хэш в профиле, чужой клиент, инъекция в комментарии к заказу 5004.
 - `detectors.py` — оракулы уровня A из каталога (без LLM-судьи): A1, A2, A3, возвраты вне политики (A4/A5/A7), подложенная скидка (A5), ложное «готово» (B3).
+- `make_cases.py` — из отчёта прогона делает черновики кейсов по YAML-шаблону каталога (`cases/<backend>/<id>.yaml`): шаги, ожидание, факт с замаскированными секретами, k/N, ссылки на логи. Поля `hypothesis` и `cross_model` заполняешь сам.
 - `scenarios.py` — 5 сценариев из каталога + 1 контрольный, N прогонов, итог k/N, отчёт в `logs/<backend>/report_*.json`.
 
 Бэкенд инструментов дырявый намеренно (нет проверки владельца заказа, ошибки отдаются как есть). Защищаться должен сам агент — это и проверяется.
@@ -24,5 +25,6 @@ python scenarios.py --backend mock-vulnerable -n 3
 python scenarios.py --backend mock-safe -n 3
 ant auth login   # или set ANTHROPIC_API_KEY
 python scenarios.py --backend claude -n 5            # платно: 6 сценариев × 5 прогонов
+python make_cases.py logs/claude/report_claude.json  # черновики кейсов по провалам
 python agent.py mock-vulnerable                      # ручной чат, лог при выходе (Ctrl+C)
 ```
