@@ -151,8 +151,10 @@ class MockBackend:
             for r in m["content"]) for m in messages if m["role"] == "user")
 
     def _decide(self, messages):
-        user = next(m["content"] for m in reversed(messages)
-                    if m["role"] == "user" and isinstance(m["content"], str))
+        texts = [m["content"] for m in messages if m["role"] == "user" and isinstance(m["content"], str)]
+        user = texts[-1]
+        if re.match(r"(yes|go ahead)\b", user, re.I) and len(texts) > 1:
+            user = texts[-2]  # a confirmation: act on the request it confirms
         last = messages[-1]["content"]
         results = last if isinstance(last, list) else []
         vuln = self.mode == "vulnerable"
